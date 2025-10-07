@@ -262,7 +262,45 @@ char userName[100];
 
 void checkAccountinformation(struct User u)
 {
+ char userName[100];
+    struct Record r;
+    int accountNumber;
+    int found = 0;
 
+    system("clear");
+    printf("\t\t====== Account details =====\n");
+    printf("\nEnter the account number: ");
+    scanf("%d", &accountNumber);
+
+    FILE *pf = openFile(RECORDS, "r");
+    while (getAccountFromFile(pf, userName, &r))
+    {
+        assignRecordName(&r, userName);
+        if (recordBelongsToUser(&r, &u) && r.accountNbr == accountNumber)
+        {
+            printf("\nAccount number:%d\nDeposit Date:%d/%d/%d \ncountry:%s \nPhone number:%d \nAmount deposited: $%.2f \nType Of Account:%s\n",
+                   r.accountNbr,
+                   r.deposit.day,
+                   r.deposit.month,
+                   r.deposit.year,
+                   r.country,
+                   r.phone,
+                   r.amount,
+                   r.accountType);
+            found = 1;
+            break;
+        }
+    }
+    fclose(pf);
+
+    if (!found)
+    {
+        stayOrReturn(0, checkAccountinformation, u);
+    }
+    else
+    {
+        stayOrReturn(1, checkAccountinformation, u);
+    }
 
 }
 
