@@ -1,7 +1,7 @@
 #include "header.h"
 
 const char *RECORDS = "./data/records.txt";
-
+const char *TEMP_RECORDS = "./data/temp_records.txt";
 int getAccountFromFile(FILE *ptr, char name[50], struct Record *r)
 {
     return fscanf(ptr, "%d %d %s %d %d/%d/%d %s %d %lf %s",
@@ -21,9 +21,9 @@ int getAccountFromFile(FILE *ptr, char name[50], struct Record *r)
 void saveAccountToFile(FILE *ptr, struct User u, struct Record r)
 {
     fprintf(ptr, "%d %d %s %d %d/%d/%d %s %d %.2lf %s\n\n",
-            &r->id,
-	    &u->id
-	    &u->name,
+            r.id,
+            u.id,
+            u.name,
             r.accountNbr,
             r.deposit.month,
             r.deposit.day,
@@ -168,7 +168,95 @@ void checkAllAccounts(struct User u)
 
 void updateAccount(struct User u)
 {
+char userName[100];
+    struct Record r;
+    int accountNumber;
+    int updated = 0;
+    int recordFound = 0;
 
+    system("clear");
+    printf("\t\t====== Update account =====\n");
+    printf("\nEnter the account number to update: ");
+    scanf("%d", &accountNumber);
+
+    FILE *pf = openFile(RECORDS, "r");
+    FILE *tmp = openFile(TEMP_RECORDS, "w");
+
+    while (getAccountFromFile(pf, userName, &r))
+    {
+        assignRecordName(&r, userName);
+        if (!recordFound && recordBelongsToUser(&r, &u) && r.accountNbr == accountNumber)
+        {
+            recordFound = 1;
+            int option;
+            printf("\nSelect the field to update:\n");
+            printf("\t1 - Country\n");
+            printf("\t2 - Phone number\n");
+            printf("\t3 - Account type\n");
+            printf("\t4 - Deposit date\n");
+            printf("\t5 - Amount\n");
+            printf("\t6 - Cancel\n");
+            printf("\nEnter your choice: ");
+            scanf("%d", &option);
+
+            switch (option)
+            {
+            case 1:
+                printf("Enter new country: ");
+                scanf("%99s", r.country);
+                updated = 1;
+                break;
+            case 2:
+                printf("Enter new phone number: ");
+                scanf("%d", &r.phone);
+                updated = 1;
+                break;
+            case 3:
+                printf("Enter new account type: ");
+                scanf("%9s", r.accountType);
+                updated = 1;
+                break;
+            case 4:
+                printf("Enter new deposit date (mm/dd/yyyy): ");
+                scanf("%d/%d/%d", &r.deposit.month, &r.deposit.day, &r.deposit.year);
+                updated = 1;
+                break;
+            case 5:
+                printf("Enter new amount: $");
+                scanf("%lf", &r.amount);
+                updated = 1;
+                break;
+            case 6:
+                printf("\nOperation cancelled. Keeping existing information.\n");
+                break;
+            default:
+                printf("\nInvalid option. Keeping existing information.\n");
+                break;
+            }
+        }
+
+        saveAccountToFile(tmp, u, r);
+    }
+
+    fclose(pf);
+    fclose(tmp);
+
+    if (!recordFound)
+    {
+        discardTemporaryFile();
+        stayOrReturn(0, updateAccount, u);
+        return;
+    }
+
+    if (!updated)
+    {
+        discardTemporaryFile();
+        stayOrReturn(0, updateAccount, u);
+        return;
+    }
+
+    commitRecordChanges();
+    success(u);
 }
 
 
