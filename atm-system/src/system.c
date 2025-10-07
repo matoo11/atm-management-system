@@ -165,3 +165,29 @@ void checkAllAccounts(struct User u)
 }
 
 //aaaa
+
+void updateAccount(struct User u)
+{
+
+}
+
+
+void checkAccountinformation(struct User u)
+{
+
+
+}
+
+
+void makeTransaction(struct User u)
+{
+
+}
+
+void removeAccount(struct User u)
+{
+}
+
+void transferOwner(struct User u)
+{
+}
