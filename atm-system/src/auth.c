@@ -3,6 +3,11 @@
 
 char *USERS = "./data/users.txt";
 
+static int readNextUser(FILE *fp, struct User *user)
+{
+    return fscanf(fp, "%d %49s %49s", &user->id, user->name, user->password) == 3;
+}
+
 void loginMenu(char a[50], char pass[50])
 {
     struct termios oflags, nflags;
@@ -33,27 +38,97 @@ void loginMenu(char a[50], char pass[50])
     }
 };
 
-const char *getPassword(struct User u)
+void registerMenu(struct User *u)
+{
+    int unique = 0;
+    int maxId = -1;
+
+    while (!unique)
+    {
+        FILE *fp = fopen(USERS, "r");
+        if (fp == NULL)
+        {
+            perror("fopen");
+            exit(1);
+        }
+
+        system("clear");
+        printf("\n\n\n\t\t\t\t   Bank Management System\n\t\t\t\t\t New Registration\n");
+        printf("\n\n\t\t\t\tEnter a username: ");
+        scanf("%49s", u->name);
+
+        struct User temp;
+        unique = 1;
+        maxId = -1;
+        while (readNextUser(fp, &temp))
+        {
+            if (temp.id > maxId)
+            {
+                maxId = temp.id;
+            }
+            if (strcmp(temp.name, u->name) == 0)
+            {
+                unique = 0;
+            }
+        }
+        fclose(fp);
+
+        if (!unique)
+        {
+            int option;
+            printf("\n\n\t\t\t\tUsername already exists!\n");
+            printf("\t\t\t\tEnter 1 to try again or 0 to exit: ");
+            scanf("%d", &option);
+            if (option == 0)
+            {
+                exit(1);
+            }
+        }
+    }
+
+    printf("\n\n\t\t\t\tEnter a password: ");
+    scanf("%49s", u->password);
+
+    u->id = maxId + 1;
+
+    FILE *fp = fopen(USERS, "a");
+    if (fp == NULL)
+    {
+        perror("fopen");
+        exit(1);
+    }
+
+    fprintf(fp, "%d %s %s\n", u->id, u->name, u->password);
+    fclose(fp);
+
+    system("clear");
+    printf("\n\n\t\t\t\tRegistration successful!\n");
+}
+
+const char *getPassword(struct User *u)
 {
     FILE *fp;
+    static char password[50];
     struct User userChecker;
 
-    if ((fp = fopen("./data/users.txt", "r")) == NULL)
+    if ((fp = fopen(USERS, "r")) == NULL)
     {
         printf("Error! opening file");
         exit(1);
     }
 
-    while (fscanf(fp, "%s %s", userChecker.name, userChecker.password) != EOF)
+    while (readNextUser(fp, &userChecker))
     {
-        if (strcmp(userChecker.name, u.name) == 0)
+        if (strcmp(userChecker.name, u->name) == 0)
         {
+            u->id = userChecker.id;
+            strncpy(password, userChecker.password, sizeof(password) - 1);
+            password[sizeof(password) - 1] = '\0';
             fclose(fp);
-            char *buff = userChecker.password;
-            return buff;
+            return password;
         }
     }
 
     fclose(fp);
-    return "no user found";
+    return NULL;
 }
