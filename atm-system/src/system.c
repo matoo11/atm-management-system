@@ -6,8 +6,8 @@ int getAccountFromFile(FILE *ptr, char name[50], struct Record *r)
 {
     return fscanf(ptr, "%d %d %s %d %d/%d/%d %s %d %lf %s",
                   &r->id,
-		  &r->userId,
-		  name,
+                  &r->userId,
+                  name,
                   &r->accountNbr,
                   &r->deposit.month,
                   &r->deposit.day,
@@ -164,11 +164,11 @@ void checkAllAccounts(struct User u)
     success(u);
 }
 
-//aaaa
+// aaaa
 
 void updateAccount(struct User u)
 {
-char userName[100];
+    char userName[100];
     struct Record r;
     int accountNumber;
     int updated = 0;
@@ -259,10 +259,9 @@ char userName[100];
     success(u);
 }
 
-
 void checkAccountinformation(struct User u)
 {
- char userName[100];
+    char userName[100];
     struct Record r;
     int accountNumber;
     int found = 0;
@@ -301,13 +300,98 @@ void checkAccountinformation(struct User u)
     {
         stayOrReturn(1, checkAccountinformation, u);
     }
-
 }
-
 
 void makeTransaction(struct User u)
 {
+    char userName[100];
+    struct Record r;
+    int accountNumber;
+    int accountLocated = 0;
+    int transactionDone = 0;
 
+    system("clear");
+    printf("\t\t====== Transaction =====\n");
+    printf("\nEnter the account number: ");
+    scanf("%d", &accountNumber);
+
+    FILE *pf = openFile(RECORDS, "r");
+    FILE *tmp = openFile(TEMP_RECORDS, "w");
+
+    while (getAccountFromFile(pf, userName, &r))
+    {
+        assignRecordName(&r, userName);
+        if (!transactionDone && recordBelongsToUser(&r, &u) && r.accountNbr == accountNumber)
+        {
+            int option;
+            double amount;
+            accountLocated = 1;
+            printf("\nSelect transaction type:\n");
+            printf("\t1 - Deposit\n");
+            printf("\t2 - Withdraw\n");
+            if (!accountLocated)
+            {
+                stayOrReturn(0, makeTransaction, u);
+            }
+            else
+            {
+                stayOrReturn(0, makeTransaction, u);
+            }
+
+            printf("\nEnter your choice: ");
+            scanf("%d", &option);
+            printf("Enter the amount: $");
+            scanf("%lf", &amount);
+
+            if (amount < 0)
+            {
+                printf("\n✖ Amount must be positive.\n");
+            }
+            else if (option == 1)
+            {
+                r.amount += amount;
+                transactionDone = 1;
+            }
+            else if (option == 2)
+            {
+                if (amount > r.amount)
+                {
+                    printf("\n✖ Insufficient balance.\n");
+                }
+                else
+                {
+                    r.amount -= amount;
+                    transactionDone = 1;
+                }
+            }
+            else
+            {
+                printf("\n✖ Invalid transaction type.\n");
+            }
+        }
+
+        saveAccountToFile(tmp, u, r);
+    }
+
+    fclose(pf);
+    fclose(tmp);
+
+    if (!accountLocated || !transactionDone)
+    {
+        discardTemporaryFile();
+        if (!accountLocated)
+        {
+            stayOrReturn(0, makeTransaction, u);
+        }
+        else
+        {
+            stayOrReturn(0, makeTransaction, u);
+        }
+        return;
+    }
+
+    commitRecordChanges();
+    success(u);
 }
 
 void removeAccount(struct User u)
