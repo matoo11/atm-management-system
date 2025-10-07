@@ -396,6 +396,43 @@ void makeTransaction(struct User u)
 
 void removeAccount(struct User u)
 {
+    char userName[100];
+    struct Record r;
+    int accountNumber;
+    int removed = 0;
+
+    system("clear");
+    printf("\t\t====== Remove account =====\n");
+    printf("\nEnter the account number to remove: ");
+    scanf("%d", &accountNumber);
+
+    FILE *pf = openFile(RECORDS, "r");
+    FILE *tmp = openFile(TEMP_RECORDS, "w");
+
+    while (getAccountFromFile(pf, userName, &r))
+    {
+        assignRecordName(&r, userName);
+        if (!removed && recordBelongsToUser(&r, &u) && r.accountNbr == accountNumber)
+        {
+            removed = 1;
+            continue;
+        }
+
+        saveAccountToFile(tmp, u, r);
+    }
+
+    fclose(pf);
+    fclose(tmp);
+
+    if (!removed)
+    {
+        discardTemporaryFile();
+        stayOrReturn(0, removeAccount, u);
+        return;
+    }
+
+    commitRecordChanges();
+    success(u);
 }
 
 void transferOwner(struct User u)
