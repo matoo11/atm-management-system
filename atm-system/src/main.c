@@ -1,4 +1,5 @@
 #include "header.h"
+#include <string.h>
 
 void mainMenu(struct User u)
 {
@@ -16,7 +17,7 @@ void mainMenu(struct User u)
     printf("\n\t\t[8]- Exit\n");
     scanf("%d", &option);
 
-     switch (option)//aaaa
+    switch (option)
     {
     case 1:
         createNewAcc(u);
@@ -45,7 +46,7 @@ void mainMenu(struct User u)
     default:
         printf("Invalid operation!\n");
     }
-};
+}
 
 void initMenu(struct User *u)
 {
@@ -63,8 +64,11 @@ void initMenu(struct User *u)
         switch (option)
         {
         case 1:
+        {
+            const char *storedPassword;
             loginMenu(u->name, u->password);
-            if (strcmp(u->password, getPassword(*u)) == 0)
+            storedPassword = getPassword(u);
+            if (storedPassword != NULL && strcmp(u->password, storedPassword) == 0)
             {
                 printf("\n\nPassword Match!");
             }
@@ -75,9 +79,9 @@ void initMenu(struct User *u)
             }
             r = 1;
             break;
+        }
         case 2:
-            // student TODO : add your **Registration** function
-            // here
+            registerMenu(u->name);
             r = 1;
             break;
         case 3:
@@ -87,12 +91,12 @@ void initMenu(struct User *u)
             printf("Insert a valid operation!\n");
         }
     }
-};
+}
 
 int main()
 {
     struct User u;
-    
+
     initMenu(&u);
     mainMenu(u);
     return 0;

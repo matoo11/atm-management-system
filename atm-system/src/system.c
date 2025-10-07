@@ -437,4 +437,53 @@ void removeAccount(struct User u)
 
 void transferOwner(struct User u)
 {
+    char userName[100];
+    struct Record r;
+    int accountNumber;
+    char newOwnerName[50];
+    struct User newOwner;
+    int transferred = 0;
+
+    system("clear");
+    printf("\t\t====== Transfer ownership =====\n");
+    printf("\nEnter the account number to transfer: ");
+    scanf("%d", &accountNumber);
+    printf("Enter the username of the new owner: ");
+    scanf("%49s", newOwnerName);
+
+    if (!loadUserByName(newOwnerName, &newOwner))
+    {
+        system("clear");
+        printf("\n✖ New owner not found!!\n");
+        stayOrReturn(0, transferOwner, u);
+        return;
+    }
+
+    FILE *pf = openFile(RECORDS, "r");
+    FILE *tmp = openFile(TEMP_RECORDS, "w");
+
+    while (getAccountFromFile(pf, userName, &r))
+    {
+        assignRecordName(&r, userName);
+        if (!transferred && recordBelongsToUser(&r, &u) && r.accountNbr == accountNumber)
+        {
+            r.userId = newOwner.id;
+            assignRecordName(&r, newOwner.name);
+            transferred = 1;
+        }
+        saveAccountToFile(tmp, newOwner, r);
+    }
+
+    fclose(pf);
+    if (!transferred)
+    {
+        discardTemporaryFile();
+        system("clear");
+        printf("\n✖ Record not found!!\n");
+        stayOrReturn(0, transferOwner, u);
+        return;
+    }
+
+    commitRecordChanges();
+    success(u);
 }
