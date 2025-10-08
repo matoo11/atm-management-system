@@ -113,7 +113,7 @@ const char *getPassword(struct User *u)
 
     if ((fp = fopen(USERS, "r")) == NULL)
     {
-        printf("Error! opening file");
+        printf("Error! opening file\n");
         exit(1);
     }
 
