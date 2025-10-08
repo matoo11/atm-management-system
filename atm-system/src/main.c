@@ -1,6 +1,59 @@
 #include "header.h"
+#include <ctype.h>
 #include <string.h>
 
+static int equalsIgnoreCase(const char *a, const char *b)
+{
+    while (*a && *b)
+    {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b))
+        {
+            return 0;
+        }
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+static void displayInitMenu(const char *message)
+{
+    system("clear");
+    printf("\n\n\t\t======= ATM =======\n");
+    printf("\n\t\t-->> Feel free to login / register :\n");
+    printf("\n\t\t[1]- login\n");
+    printf("\n\t\t[2]- register\n");
+    printf("\n\t\t[3]- exit\n");
+    if (message != NULL)
+    {
+        printf("\n%s\n", message);
+    }
+}
+
+static int tryParseMenuOption(const char *input, int *outOption)
+{
+    if (equalsIgnoreCase(input, "login"))
+    {
+        *outOption = 1;
+        return 1;
+    }
+    if (equalsIgnoreCase(input, "register"))
+    {
+        *outOption = 2;
+        return 1;
+    }
+    if (equalsIgnoreCase(input, "exit"))
+    {
+        *outOption = 3;
+        return 1;
+    }
+    if (strlen(input) == 1 && input[0] >= '1' && input[0] <= '3')
+    {
+        *outOption = input[0] - '0';
+        return 1;
+    }
+    return 0;
+}
 void mainMenu(struct User u)
 {
     int option;
@@ -50,17 +103,31 @@ void mainMenu(struct User u)
 
 void initMenu(struct User *u)
 {
-    int r = 0;
-    int option;
-    system("clear");
-    printf("\n\n\t\t======= ATM =======\n");
-    printf("\n\t\t-->> Feel free to login / register :\n");
-    printf("\n\t\t[1]- login\n");
-    printf("\n\t\t[2]- register\n");
-    printf("\n\t\t[3]- exit\n");
-    while (!r)
+    int option = 0;
+    const char *errorMessage = NULL;
+
+    while (1)
     {
-        scanf("%d", &option);
+        displayInitMenu(errorMessage);
+        errorMessage = NULL;
+
+        char choice[32] = {0};
+        int status = scanf("%31s", choice);
+        if (status != 1)
+        {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF)
+            {
+            }
+            errorMessage = "Insert a valid operation!";
+            continue;
+        }
+
+        if (!tryParseMenuOption(choice, &option))
+        {
+            errorMessage = "Insert a valid operation!";
+            continue;
+        }
         switch (option)
         {
         case 1:
@@ -77,18 +144,16 @@ void initMenu(struct User *u)
                 printf("\nWrong password!! or User Name\n");
                 exit(1);
             }
-            r = 1;
-            break;
+            return;
         }
         case 2:
             registerMenu(u);
-            r = 1;
-            break;
+            return;
         case 3:
             exit(1);
             break;
         default:
-            printf("Insert a valid operation!\n");
+            errorMessage = "Insert a valid operation!";
         }
     }
 }
