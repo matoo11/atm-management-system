@@ -408,7 +408,9 @@ void checkAllAccounts(struct User u)
     fclose(pf);
     if (!found)
     {
-        stayOrReturn(0, "No records found for this user!!", checkAllAccounts, u);
+        char message[128];
+        snprintf(message, sizeof(message), "No accounts found for %s.", u.name);
+        stayOrReturn(0, message, checkAllAccounts, u);
     }
     else
     {
@@ -474,7 +476,9 @@ void updateAccount(struct User u)
     if (!recordFound)
     {
         discardTemporaryFile();
-        stayOrReturn(0, "Record not found!!", updateAccount, u);
+        char message[128];
+        snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
+        stayOrReturn(0, message, updateAccount, u);
         return;
     }
 
@@ -523,7 +527,9 @@ void checkAccountinformation(struct User u)
 
     if (!found)
     {
-        stayOrReturn(0, "Record not found!!", checkAccountinformation, u);
+        char message[128];
+        snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
+        stayOrReturn(0, message, checkAccountinformation, u);
     }
     else
     {
@@ -606,7 +612,9 @@ void makeTransaction(struct User u)
     if (!accountLocated)
     {
         discardTemporaryFile();
-        stayOrReturn(0, "Record not found!!", makeTransaction, u);
+        char message[128];
+        snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
+        stayOrReturn(0, message, makeTransaction, u);
         return;
     }
 
@@ -659,7 +667,9 @@ void removeAccount(struct User u)
     if (!removed)
     {
         discardTemporaryFile();
-        stayOrReturn(0, "Record not found!!", removeAccount, u);
+        char message[128];
+        snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
+        stayOrReturn(0, message, removeAccount, u);
         return;
     }
 
@@ -709,7 +719,9 @@ void transferOwner(struct User u)
     if (!transferred)
     {
         discardTemporaryFile();
-        stayOrReturn(0, "Record not found!!", transferOwner, u);
+        char message[128];
+        snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
+        stayOrReturn(0, message, transferOwner, u);
         return;
     }
 
