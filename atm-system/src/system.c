@@ -292,7 +292,7 @@ void createNewAcc(struct User u)
             {
                 maxId = existing.id;
             }
-            if (recordBelongsToUser(&existing, &u) && existing.accountNbr == newRecord.accountNbr)
+            if (existing.accountNbr == newRecord.accountNbr)
             {
                 duplicate = 1;
             }
@@ -301,7 +301,7 @@ void createNewAcc(struct User u)
         if (duplicate)
         {
             int option;
-            printf("✖ This account already exists for this user.\n");
+            printf("✖ This account number is already in use.\n");
         retryOption:
             printf("\nEnter 1 to try a different account number or 0 to return to main menu:");
             scanf("%d", &option);
