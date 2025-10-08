@@ -81,7 +81,7 @@ void initMenu(struct User *u)
             break;
         }
         case 2:
-            registerMenu(u->name);
+            registerMenu(u);
             r = 1;
             break;
         case 3:
