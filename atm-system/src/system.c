@@ -39,6 +39,48 @@ static void assignRecordName(struct Record *r, const char *name)
     r->name[sizeof(r->name) - 1] = '\0';
 }
 
+static void clearInputBuffer(void)
+{
+    int ch;
+    while ((ch = getchar()) != '\n' && ch != EOF)
+    {
+    }
+}
+
+static void readAlphabeticInput(const char *prompt, char *buffer, size_t size)
+{
+    char format[16];
+    snprintf(format, sizeof(format), "%%%zus", size - 1);
+
+    while (1)
+    {
+        int valid = 1;
+        printf("%s", prompt);
+        if (scanf(format, buffer) != 1)
+        {
+            clearInputBuffer();
+            printf("✖ Invalid input. Use letters only.\n");
+            continue;
+        }
+
+        for (size_t i = 0; buffer[i] != '\0'; ++i)
+        {
+            if (!isalpha((unsigned char)buffer[i]))
+            {
+                valid = 0;
+                break;
+            }
+        }
+
+        if (valid)
+        {
+            break;
+        }
+
+        printf("✖ Country must contain letters only.\n");
+    }
+}
+
 
 
 static int readRecord(FILE *fp, struct Record *record)
@@ -324,8 +366,7 @@ void createNewAcc(struct User u)
             }
         }
 
-        printf("\nEnter the country:");
-        scanf("%99s", newRecord.country);
+        readAlphabeticInput("\nEnter the country:", newRecord.country, sizeof(newRecord.country));
         printf("\nEnter the phone number:");
         scanf("%d", &newRecord.phone);
         printf("\nEnter amount to deposit: $");
@@ -449,8 +490,7 @@ void updateAccount(struct User u)
             switch (option)
             {
             case 1:
-                printf("Enter new country: ");
-                scanf("%99s", record.country);
+                readAlphabeticInput("Enter new country: ", record.country, sizeof(record.country));
                 updated = 1;
                 break;
             case 2:
