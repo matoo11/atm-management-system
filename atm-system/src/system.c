@@ -1,4 +1,7 @@
 #include <ctype.h>
+#include <time.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 #include "header.h"
 
 static const char *RECORDS_FILE = "./data/records.txt";
@@ -35,6 +38,8 @@ static void assignRecordName(struct Record *r, const char *name)
     strncpy(r->name, name, sizeof(r->name) - 1);
     r->name[sizeof(r->name) - 1] = '\0';
 }
+
+
 
 static int readRecord(FILE *fp, struct Record *record)
 {
@@ -254,8 +259,29 @@ void createNewAcc(struct User u)
         system("clear");
         printf("\t\t\t===== New record =====\n");
 
-        printf("\nEnter today's date(mm/dd/yyyy):");
-        scanf("%d/%d/%d", &newRecord.deposit.month, &newRecord.deposit.day, &newRecord.deposit.year);
+        time_t now = time(NULL);
+        struct tm *localTime = NULL;
+
+        if (now != (time_t)-1)
+        {
+            localTime = localtime(&now);
+        }
+
+        if (localTime != NULL)
+        {
+            newRecord.deposit.month = localTime->tm_mon + 1;
+            newRecord.deposit.day = localTime->tm_mday;
+            newRecord.deposit.year = localTime->tm_year + 1900;
+            printf("\nUsing today's date: %02d/%02d/%04d\n",
+                   newRecord.deposit.month,
+                   newRecord.deposit.day,
+                   newRecord.deposit.year);
+        }
+        else
+        {
+            printf("\nUnable to read system date. Enter today's date(mm/dd/yyyy):");
+            scanf("%d/%d/%d", &newRecord.deposit.month, &newRecord.deposit.day, &newRecord.deposit.year);
+        }
         printf("\nEnter the account number:");
         scanf("%d", &newRecord.accountNbr);
 
