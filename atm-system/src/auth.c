@@ -1,7 +1,31 @@
 #include <termios.h>
 #include "header.h"
 
-char *USERS = "./data/users.txt";
+static const char *USERS = "./data/users.txt";
+
+static FILE *openUsersFile(const char *mode)
+{
+    FILE *fp = fopen(USERS, mode);
+    if (fp == NULL)
+    {
+        if (strchr(mode, 'r') != NULL)
+        {
+            FILE *creator = fopen(USERS, "w");
+            if (creator != NULL)
+            {
+                fclose(creator);
+                fp = fopen(USERS, mode);
+            }
+        }
+
+        if (fp == NULL)
+        {
+            perror("fopen");
+            exit(1);
+        }
+    }
+    return fp;
+}
 
 static int readNextUser(FILE *fp, struct User *user)
 {
@@ -45,12 +69,7 @@ void registerMenu(struct User *u)
 
     while (!unique)
     {
-        FILE *fp = fopen(USERS, "r");
-        if (fp == NULL)
-        {
-            perror("fopen");
-            exit(1);
-        }
+        FILE *fp = openUsersFile("r");
 
         system("clear");
         printf("\n\n\n\t\t\t\t   Bank Management System\n\t\t\t\t\t New Registration\n");
@@ -91,12 +110,7 @@ void registerMenu(struct User *u)
 
     u->id = maxId + 1;
 
-    FILE *fp = fopen(USERS, "a");
-    if (fp == NULL)
-    {
-        perror("fopen");
-        exit(1);
-    }
+    FILE *fp = openUsersFile("a");
 
     fprintf(fp, "%d %s %s\n", u->id, u->name, u->password);
     fclose(fp);
@@ -111,11 +125,7 @@ const char *getPassword(struct User *u)
     static char password[50];
     struct User userChecker;
 
-    if ((fp = fopen(USERS, "r")) == NULL)
-    {
-        printf("Error! opening file\n");
-        exit(1);
-    }
+    fp = openUsersFile("r");
 
     while (readNextUser(fp, &userChecker))
     {
