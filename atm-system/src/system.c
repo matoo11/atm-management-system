@@ -81,7 +81,54 @@ static void readAlphabeticInput(const char *prompt, char *buffer, size_t size)
     }
 }
 
+static double readPositiveDouble(const char *prompt)
+{
+    char buffer[64];
 
+    while (1)
+    {
+        char *endptr;
+        double value;
+
+        printf("%s", prompt);
+        if (fgets(buffer, sizeof(buffer), stdin) == NULL)
+        {
+            clearerr(stdin);
+            continue;
+        }
+
+        if (strchr(buffer, '\n') == NULL)
+        {
+            clearInputBuffer();
+        }
+
+        value = strtod(buffer, &endptr);
+        if (endptr == buffer)
+        {
+            printf("✖ Value must be numeric.\n");
+            continue;
+        }
+
+        while (isspace((unsigned char)*endptr))
+        {
+            endptr++;
+        }
+
+        if (*endptr != '\0')
+        {
+            printf("✖ Value must be numeric.\n");
+            continue;
+        }
+
+        if (value <= 0)
+        {
+            printf("✖ Value must be positive.\n");
+            continue;
+        }
+
+        return value;
+    }
+}
 
 static int readRecord(FILE *fp, struct Record *record)
 {
@@ -342,11 +389,49 @@ void createNewAcc(struct User u)
 
         if (duplicate)
         {
+            char optionInput[8];
             int option;
             printf("✖ This account number is already in use.\n");
         retryOption:
             printf("\nEnter 1 to try a different account number or 0 to return to main menu:");
-            scanf("%d", &option);
+            if (scanf("%7s", optionInput) != 1)
+            {
+                clearInputBuffer();
+                printf("✖ Invalid input. Printable characters only.\n");
+                goto retryOption;
+            }
+            clearInputBuffer();
+
+            int printable = 1;
+            for (size_t i = 0; optionInput[i] != '\0'; ++i)
+            {
+                if (!isprint((unsigned char)optionInput[i]))
+                {
+                    printable = 0;
+                    break;
+                }
+            }
+
+            if (!printable)
+            {
+                printf("✖ Printable characters only.\n");
+                goto retryOption;
+            }
+
+            if (strcmp(optionInput, "1") == 0)
+            {
+                option = 1;
+            }
+            else if (strcmp(optionInput, "0") == 0)
+            {
+                option = 0;
+            }
+            else
+            {
+                printf("Insert a valid operation!\n");
+                goto retryOption;
+            }
+
             if (option == 1)
             {
                 fclose(pf);
@@ -359,18 +444,39 @@ void createNewAcc(struct User u)
                 mainMenu(u);
                 return;
             }
-            else
-            {
-                printf("Insert a valid operation!\n");
-                goto retryOption;
-            }
         }
 
         readAlphabeticInput("\nEnter the country:", newRecord.country, sizeof(newRecord.country));
-        printf("\nEnter the phone number:");
-        scanf("%d", &newRecord.phone);
-        printf("\nEnter amount to deposit: $");
-        scanf("%lf", &newRecord.amount);
+        while (1)
+        {
+            int ch;
+            printf("\nEnter the phone number:");
+            if (scanf("%d", &newRecord.phone) != 1)
+            {
+                clearInputBuffer();
+                printf("✖ Phone must contain digits only.\n");
+                continue;
+            }
+            ch = getchar();
+            while (ch == ' ' || ch == '\t' || ch == '\r')
+            {
+                ch = getchar();
+            }
+            if (ch != '\n' && ch != EOF)
+            {
+                clearInputBuffer();
+                printf("✖ Phone must contain digits only.\n");
+                continue;
+            }
+            if (newRecord.phone < 0)
+            {
+                printf("✖ Phone must be a positive number.\n");
+                continue;
+            }
+            break;
+        }
+        newRecord.amount = readPositiveDouble("\nEnter amount to deposit: $");
+
         while (1)
         {
             int accountChoice;
@@ -494,8 +600,34 @@ void updateAccount(struct User u)
                 updated = 1;
                 break;
             case 2:
-                printf("Enter new phone number: ");
-                scanf("%d", &record.phone);
+                while (1)
+                {
+                    int ch;
+                    printf("Enter new phone number: ");
+                    if (scanf("%d", &record.phone) != 1)
+                    {
+                        clearInputBuffer();
+                        printf("✖ Phone must contain digits only.\n");
+                        continue;
+                    }
+                    ch = getchar();
+                    while (ch == ' ' || ch == '\t' || ch == '\r')
+                    {
+                        ch = getchar();
+                    }
+                    if (ch != '\n' && ch != EOF)
+                    {
+                        clearInputBuffer();
+                        printf("✖ Phone must contain digits only.\n");
+                        continue;
+                    }
+                    if (record.phone < 0)
+                    {
+                        printf("✖ Phone must be a positive number.\n");
+                        continue;
+                    }
+                    break;
+                }
                 updated = 1;
                 break;
             case 3:
