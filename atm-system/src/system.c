@@ -1,38 +1,9 @@
 #include <ctype.h>
 #include <limits.h>
 #include <time.h>
-#include <sys/ioctl.h>
-#include <unistd.h>
 #include "header.h"
 
-static const char *RECORDS_FILE = "./data/records.txt";
-static const char *TEMP_RECORDS_FILE = "./data/temp_records.txt";
-static const char *USERS_FILE = "./data/users.txt";
-
-static FILE *openFile(const char *path, const char *mode)
-{
-    FILE *fp = fopen(path, mode);
-    if (fp == NULL)
-    {
-        perror("fopen");
-        exit(1);
-    }
-    return fp;
-}
-
-static int equalsIgnoreCase(const char *a, const char *b)
-{
-    while (*a && *b)
-    {
-        if (tolower((unsigned char)*a) != tolower((unsigned char)*b))
-        {
-            return 0;
-        }
-        a++;
-        b++;
-    }
-    return *a == *b;
-}
+#define ACCOUNT_PROMPT_ERROR "✖ Account number must be a non-negative whole number."
 
 static void assignRecordName(struct Record *r, const char *name)
 {
@@ -40,30 +11,12 @@ static void assignRecordName(struct Record *r, const char *name)
     r->name[sizeof(r->name) - 1] = '\0';
 }
 
-static void clearInputBuffer(void)
+static void readCountry(const char *prompt, char *buffer, size_t size)
 {
-    int ch;
-    while ((ch = getchar()) != '\n' && ch != EOF)
-    {
-    }
-}
-
-static void readAlphabeticInput(const char *prompt, char *buffer, size_t size)
-{
-    char format[16];
-    snprintf(format, sizeof(format), "%%%zus", size - 1);
-
     while (1)
     {
         int valid = 1;
-        printf("%s", prompt);
-        if (scanf(format, buffer) != 1)
-        {
-            clearInputBuffer();
-            printf("✖ Invalid input. Use letters only.\n");
-            continue;
-        }
-
+        readToken(prompt, buffer, size, "Country");
         for (size_t i = 0; buffer[i] != '\0'; ++i)
         {
             if (!isalpha((unsigned char)buffer[i]))
@@ -72,162 +25,36 @@ static void readAlphabeticInput(const char *prompt, char *buffer, size_t size)
                 break;
             }
         }
-
         if (valid)
         {
-            break;
+            return;
         }
-
-        printf("✖ Country must contain letters only.\n");
-        clearInputBuffer();
-    }
-    clearInputBuffer();
-}
-
-static int readIntInRange(const char *prompt, int min, int max, const char *rangeMessage)
-{
-    char buffer[64];
-    int showPrompt = 1;
-
-    while (1)
-    {
-        char *endptr;
-        long value;
-
-        if (showPrompt)
-        {
-            printf("%s", prompt);
-            fflush(stdout);
-        }
-        if (fgets(buffer, sizeof(buffer), stdin) == NULL)
-        {
-            clearerr(stdin);
-            showPrompt = 1;
-            continue;
-        }
-
-        if (strchr(buffer, '\n') == NULL)
-        {
-            clearInputBuffer();
-        }
-
-        char *start = buffer;
-        while (isspace((unsigned char)*start))
-        {
-            start++;
-        }
-
-        if (*start == '\0')
-        {
-            showPrompt = 0;
-            continue;
-        }
-
-        value = strtol(start, &endptr, 10);
-        if (endptr == start)
-        {
-            printf("✖ Value must be numeric.\n");
-            showPrompt = 1;
-            continue;
-        }
-
-        while (isspace((unsigned char)*endptr))
-        {
-            endptr++;
-        }
-
-        if (*endptr != '\0')
-        {
-            printf("✖ Value must be numeric.\n");
-            showPrompt = 1;
-            continue;
-        }
-
-        if (value < min || value > max)
-        {
-            if (rangeMessage != NULL)
-            {
-                printf("%s\n", rangeMessage);
-            }
-            else
-            {
-                printf("✖ Value must be between %d and %d.\n", min, max);
-            }
-            showPrompt = 1;
-            continue;
-        }
-
-        return (int)value;
+        printf("✖ Country must contain letters only (no spaces, use e.g. UnitedKingdom).\n");
     }
 }
 
-static double readPositiveDouble(const char *prompt)
+static void readPhone(const char *prompt, char *buffer, size_t size)
 {
-    char buffer[64];
-    int showPrompt = 1;
-
     while (1)
     {
-        char *endptr;
-        double value;
+        size_t len;
+        int valid = 1;
 
-        if (showPrompt)
+        readToken(prompt, buffer, size, "Phone number");
+        len = strlen(buffer);
+        for (size_t i = 0; i < len; ++i)
         {
-            printf("%s", prompt);
-            fflush(stdout);
+            if (!isdigit((unsigned char)buffer[i]))
+            {
+                valid = 0;
+                break;
+            }
         }
-        if (fgets(buffer, sizeof(buffer), stdin) == NULL)
+        if (valid && len >= 6 && len <= 15)
         {
-            clearerr(stdin);
-            showPrompt = 1;
-            continue;
+            return;
         }
-
-        if (strchr(buffer, '\n') == NULL)
-        {
-            clearInputBuffer();
-        }
-
-        char *start = buffer;
-        while (isspace((unsigned char)*start))
-        {
-            start++;
-        }
-
-        if (*start == '\0')
-        {
-            showPrompt = 0;
-            continue;
-        }
-
-        value = strtod(start, &endptr);
-        if (endptr == start)
-        {
-            printf("✖ Value must be numeric.\n");
-            showPrompt = 1;
-            continue;
-        }
-
-        while (isspace((unsigned char)*endptr))
-        {
-            endptr++;
-        }
-
-        if (*endptr != '\0')
-        {
-            printf("✖ Value must be numeric.\n");
-            showPrompt = 1;
-            continue;
-        }
-
-        if (value <= 0)
-        {
-            printf("✖ Value must be positive.\n");
-            showPrompt = 1;
-            continue;
-        }
-
-        return value;
+        printf("✖ Phone number must contain 6 to 15 digits only.\n");
     }
 }
 
@@ -244,225 +71,172 @@ static int daysInMonth(int month, int year)
     {
         return 29;
     }
-
     if (month >= 1 && month <= 12)
     {
         return days[month - 1];
     }
-
     return 0;
 }
 
 static int isValidDate(int month, int day, int year)
 {
-    if (year < 1900 || year > 2100)
+    if (year < 1900 || year > 2100 || month < 1 || month > 12)
     {
         return 0;
     }
-
-    if (month < 1 || month > 12)
-    {
-        return 0;
-    }
-
-    int dim = daysInMonth(month, year);
-    return day >= 1 && day <= dim;
+    return day >= 1 && day <= daysInMonth(month, year);
 }
 
-static void readDateInput(const char *prompt, struct Date *date)
+static int compareDates(const struct Date *a, const struct Date *b)
 {
+    if (a->year != b->year)
+        return a->year - b->year;
+    if (a->month != b->month)
+        return a->month - b->month;
+    return a->day - b->day;
+}
+
+// Asks for the deposit date; an empty answer means today. Future dates are rejected.
+static void readDepositDate(struct Date *date)
+{
+    struct Date today = {0, 0, 0};
+    time_t now = time(NULL);
+    struct tm *lt = localtime(&now);
+    char prompt[96];
     char buffer[64];
-    int month, day, year;
+
+    if (lt != NULL)
+    {
+        today.month = lt->tm_mon + 1;
+        today.day = lt->tm_mday;
+        today.year = lt->tm_year + 1900;
+    }
+    snprintf(prompt, sizeof(prompt), "\nEnter today's date (mm/dd/yyyy) [Enter = %02d/%02d/%04d]: ",
+             today.month, today.day, today.year);
 
     while (1)
     {
-        printf("%s", prompt);
-        if (fgets(buffer, sizeof(buffer), stdin) == NULL)
+        struct Date d;
+        char extra;
+
+        readLine(prompt, buffer, sizeof(buffer));
+        if (buffer[0] == '\0' && lt != NULL)
         {
-            clearerr(stdin);
-            continue;
+            *date = today;
+            return;
         }
 
-        if (strchr(buffer, '\n') == NULL)
-        {
-            clearInputBuffer();
-        }
-
-        if (sscanf(buffer, "%d/%d/%d", &month, &day, &year) != 3)
+        if (sscanf(buffer, "%d/%d/%d%c", &d.month, &d.day, &d.year, &extra) != 3)
         {
             printf("✖ Enter the date in mm/dd/yyyy format.\n");
             continue;
         }
-
-        if (!isValidDate(month, day, year))
+        if (!isValidDate(d.month, d.day, d.year))
         {
             printf("✖ Invalid date. Enter a real date in mm/dd/yyyy format.\n");
             continue;
         }
+        if (lt != NULL && compareDates(&d, &today) > 0)
+        {
+            printf("✖ The date cannot be in the future.\n");
+            continue;
+        }
 
-        date->month = month;
-        date->day = day;
-        date->year = year;
+        *date = d;
         return;
     }
 }
 
-static void readNonEmptyString(const char *prompt, char *buffer, size_t size, const char *errorMessage)
+static int isSavingsType(const char *type)
 {
-    while (1)
-    {
-        printf("%s", prompt);
-        if (fgets(buffer, size, stdin) == NULL)
-        {
-            clearerr(stdin);
-            continue;
-        }
-
-        if (strchr(buffer, '\n') == NULL)
-        {
-            clearInputBuffer();
-        }
-
-        size_t start = 0;
-        while (buffer[start] != '\0' && isspace((unsigned char)buffer[start]))
-        {
-            start++;
-        }
-
-        size_t end = strlen(buffer);
-        while (end > start && isspace((unsigned char)buffer[end - 1]))
-        {
-            end--;
-        }
-
-        if (end <= start)
-        {
-            printf("%s\n", errorMessage != NULL ? errorMessage : "✖ Input cannot be empty.");
-            continue;
-        }
-
-        memmove(buffer, buffer + start, end - start);
-        buffer[end - start] = '\0';
-        return;
-    }
+    return equalsIgnoreCase(type, "savings") || equalsIgnoreCase(type, "saving");
 }
 
-static void readAccountType(char *accountType, size_t size)
+static int isFixedAccountType(const char *type)
 {
-    (void)size; // accountType buffer is fixed at 10 chars in struct
+    return equalsIgnoreCase(type, "fixed01") ||
+           equalsIgnoreCase(type, "fixed02") ||
+           equalsIgnoreCase(type, "fixed03");
+}
+
+static void readAccountType(char *accountType)
+{
+    static const char *types[] = {"savings", "current", "fixed01", "fixed02", "fixed03"};
+
     while (1)
     {
-        char accountBuffer[32];
-        int mapped = 0;
+        char input[32];
 
         printf("\nChoose the type of account (enter number or name):\n");
-        printf("\t1 - saving\n");
+        printf("\t1 - savings\n");
         printf("\t2 - current\n");
         printf("\t3 - fixed01 (for 1 year)\n");
         printf("\t4 - fixed02 (for 2 years)\n");
         printf("\t5 - fixed03 (for 3 years)\n");
-        readNonEmptyString("\n\tEnter your choice: ", accountBuffer, sizeof(accountBuffer), "✖ Account type cannot be empty.");
+        readLine("\n\tEnter your choice: ", input, sizeof(input));
 
-        if (isdigit((unsigned char)accountBuffer[0]))
+        if (strlen(input) == 1 && input[0] >= '1' && input[0] <= '5')
         {
-            int accountChoice = atoi(accountBuffer);
-            switch (accountChoice)
-            {
-            case 1:
-                strcpy(accountType, "saving");
-                mapped = 1;
-                break;
-            case 2:
-                strcpy(accountType, "current");
-                mapped = 1;
-                break;
-            case 3:
-                strcpy(accountType, "fixed01");
-                mapped = 1;
-                break;
-            case 4:
-                strcpy(accountType, "fixed02");
-                mapped = 1;
-                break;
-            case 5:
-                strcpy(accountType, "fixed03");
-                mapped = 1;
-                break;
-            default:
-                printf("✖ Insert a valid operation!\n");
-                break;
-            }
-        }
-        else
-        {
-            if (equalsIgnoreCase(accountBuffer, "saving") || equalsIgnoreCase(accountBuffer, "savings"))
-            {
-                strcpy(accountType, "saving");
-                mapped = 1;
-            }
-            else if (equalsIgnoreCase(accountBuffer, "current"))
-            {
-                strcpy(accountType, "current");
-                mapped = 1;
-            }
-            else if (equalsIgnoreCase(accountBuffer, "fixed01"))
-            {
-                strcpy(accountType, "fixed01");
-                mapped = 1;
-            }
-            else if (equalsIgnoreCase(accountBuffer, "fixed02"))
-            {
-                strcpy(accountType, "fixed02");
-                mapped = 1;
-            }
-            else if (equalsIgnoreCase(accountBuffer, "fixed03"))
-            {
-                strcpy(accountType, "fixed03");
-                mapped = 1;
-            }
-            else
-            {
-                printf("✖ Insert a valid operation!\n");
-            }
-        }
-
-        if (mapped)
-        {
+            strcpy(accountType, types[input[0] - '1']);
             return;
         }
+        if (isSavingsType(input))
+        {
+            strcpy(accountType, "savings");
+            return;
+        }
+        for (size_t i = 1; i < sizeof(types) / sizeof(types[0]); ++i)
+        {
+            if (equalsIgnoreCase(input, types[i]))
+            {
+                strcpy(accountType, types[i]);
+                return;
+            }
+        }
+        printf("✖ Insert a valid account type!\n");
     }
 }
 
+// Reads the next well-formed record, skipping malformed lines. Returns 0 at end of file.
 static int readRecord(FILE *fp, struct Record *record)
 {
-    int month, day, year;
-    int read = fscanf(fp, "%d %d %99s %d %d/%d/%d %99s %d %lf %9s",
-                      &record->id,
-                      &record->userId,
-                      record->name,
-                      &record->accountNbr,
-                      &month,
-                      &day,
-                      &year,
-                      record->country,
-                      &record->phone,
-                      &record->amount,
-                      record->accountType);
-
-    if (read == 11)
+    while (1)
     {
-        record->deposit.month = month;
-        record->deposit.day = day;
-        record->deposit.year = year;
-        return 1;
-    }
+        int read = fscanf(fp, "%d %d %99s %d %d/%d/%d %99s %19s %lf %9s",
+                          &record->id,
+                          &record->userId,
+                          record->name,
+                          &record->accountNbr,
+                          &record->deposit.month,
+                          &record->deposit.day,
+                          &record->deposit.year,
+                          record->country,
+                          record->phone,
+                          &record->amount,
+                          record->accountType);
+        if (read == 11)
+        {
+            return 1;
+        }
+        if (read == EOF)
+        {
+            return 0;
+        }
 
-    return 0;
+        int ch;
+        while ((ch = fgetc(fp)) != '\n' && ch != EOF)
+        {
+        }
+        if (ch == EOF)
+        {
+            return 0;
+        }
+    }
 }
 
 static void writeRecord(FILE *fp, const struct Record *record)
 {
-    fprintf(fp, "%d %d %s %d %02d/%02d/%04d %s %d %.2f %s\n\n",
+    fprintf(fp, "%d %d %s %d %02d/%02d/%04d %s %s %.2f %s\n",
             record->id,
             record->userId,
             record->name,
@@ -476,9 +250,22 @@ static void writeRecord(FILE *fp, const struct Record *record)
             record->accountType);
 }
 
+static void printRecord(const struct Record *record)
+{
+    printf("\nAccount number: %d\nDeposit Date: %02d/%02d/%04d\nCountry: %s\nPhone number: %s\nAmount deposited: $%.2f\nType Of Account: %s\n",
+           record->accountNbr,
+           record->deposit.month,
+           record->deposit.day,
+           record->deposit.year,
+           record->country,
+           record->phone,
+           record->amount,
+           record->accountType);
+}
+
 static int recordBelongsToUser(const struct Record *record, const struct User *user)
 {
-    return (record->userId == user->id) || (strcmp(record->name, user->name) == 0);
+    return record->userId == user->id;
 }
 
 static void commitRecordChanges(void)
@@ -495,72 +282,56 @@ static void discardTemporaryFile(void)
     remove(TEMP_RECORDS_FILE);
 }
 
-static int loadUserByName(const char *name, struct User *user)
-{
-    FILE *fp = openFile(USERS_FILE, "r");
-    int found = 0;
-
-    while (fscanf(fp, "%d %49s %49s", &user->id, user->name, user->password) == 3)
-    {
-        if (strcmp(user->name, name) == 0)
-        {
-            found = 1;
-            break;
-        }
-    }
-
-    fclose(fp);
-    return found;
-}
-
-static int isFixedAccountType(const char *type)
-{
-    return equalsIgnoreCase(type, "fixed01") ||
-           equalsIgnoreCase(type, "fixed02") ||
-           equalsIgnoreCase(type, "fixed03");
-}
-
 static void printInterestInfo(const struct Record *record)
 {
+    const struct Date *d = &record->deposit;
+    double rate = 0;
+    int years = 0;
+
     if (equalsIgnoreCase(record->accountType, "current"))
     {
-        printf("You will not get interests because the account is of type current.\n");
+        printf("\nYou will not get interests because the account is of type current\n");
         return;
     }
 
-    if (equalsIgnoreCase(record->accountType, "saving") || equalsIgnoreCase(record->accountType, "savings"))
+    if (isSavingsType(record->accountType))
     {
-        double interest = (record->amount * 0.07) / 12.0;
-        printf("You will get $%.2f as interest on day %d of every month.\n",
-               interest, record->deposit.day);
+        printf("\nYou will get $%.2f as interest on day %d of every month\n",
+               record->amount * 0.07 / 12.0, d->day);
         return;
     }
 
     if (equalsIgnoreCase(record->accountType, "fixed01"))
     {
-        double interest = record->amount * 0.04;
-        printf("You will get $%.2f as interest on day %d after 1 year.\n",
-               interest, record->deposit.day);
-        return;
+        rate = 0.04;
+        years = 1;
     }
-
-    if (equalsIgnoreCase(record->accountType, "fixed02"))
+    else if (equalsIgnoreCase(record->accountType, "fixed02"))
     {
-        double interest = record->amount * 0.05 * 2.0;
-        printf("You will get $%.2f as interest on day %d after 2 years.\n",
-               interest, record->deposit.day);
-        return;
+        rate = 0.05;
+        years = 2;
     }
-
-    if (equalsIgnoreCase(record->accountType, "fixed03"))
+    else if (equalsIgnoreCase(record->accountType, "fixed03"))
     {
-        double interest = record->amount * 0.08 * 3.0;
-        printf("You will get $%.2f as interest on day %d after 3 years.\n",
-               interest, record->deposit.day);
+        rate = 0.08;
+        years = 3;
+    }
+    else
+    {
+        printf("\nInterest information unavailable for account type %s\n", record->accountType);
         return;
     }
 
-    printf("Interest information unavailable for account type %s.\n", record->accountType);
+    // a 29th of February deposit matures on the 28th in non-leap years
+    int maturityYear = d->year + years;
+    int maturityDay = d->day;
+    if (maturityDay > daysInMonth(d->month, maturityYear))
+    {
+        maturityDay = daysInMonth(d->month, maturityYear);
+    }
+
+    printf("\nYou will get $%.2f as interest on %02d/%02d/%04d\n",
+           record->amount * rate * years, d->month, maturityDay, maturityYear);
 }
 
 static void stayOrReturn(int successFlag, const char *errorMessage, void (*retryFunc)(struct User), struct User u)
@@ -568,201 +339,118 @@ static void stayOrReturn(int successFlag, const char *errorMessage, void (*retry
     int option;
     if (successFlag == 0)
     {
-        system("clear");
-        if (errorMessage != NULL)
-        {
-            printf("\n✖ %s\n", errorMessage);
-        }
-        else
-        {
-            printf("\n✖ Operation failed!!\n");
-        }
-        option = readIntInRange("\nEnter 0 to try again, 1 to return to main menu and 2 to exit:", 0, 2, "✖ Choose 0, 1, or 2.");
+        printf("\n✖ %s\n", errorMessage != NULL ? errorMessage : "Operation failed!!");
+        option = readIntInRange("\nEnter 0 to try again, 1 to return to main menu and 2 to exit: ", 0, 2, "✖ Choose 0, 1, or 2.");
         if (option == 0)
         {
             retryFunc(u);
         }
         else if (option == 1)
         {
-            system("clear");
             mainMenu(u);
         }
-        else if (option == 2)
+        else
         {
+            system("clear");
             exit(0);
         }
         return;
     }
 
-    option = readIntInRange("\nEnter 1 to go to the main menu and 0 to exit:", 0, 1, "✖ Choose 0 or 1.");
+    option = readIntInRange("\nEnter 1 to go to the main menu and 0 to exit: ", 0, 1, "✖ Choose 0 or 1.");
     if (option == 1)
     {
-        system("clear");
         mainMenu(u);
     }
     else
     {
         system("clear");
-        exit(1);
+        exit(0);
     }
 }
 
 static void success(struct User u)
 {
-    int option;
-    printf("\n✔ Success!\n\n");
-    option = readIntInRange("Enter 1 to go to the main menu and 0 to exit!\n", 0, 1, "✖ Choose 0 or 1.");
-    system("clear");
-    if (option == 1)
+    printf("\n✔ Success!\n");
+    stayOrReturn(1, NULL, NULL, u);
+}
+
+static int accountNumberExists(int accountNbr, int *maxId)
+{
+    FILE *pf = openDataFile(RECORDS_FILE, "r");
+    struct Record existing;
+    int found = 0;
+
+    if (maxId != NULL)
     {
-        mainMenu(u);
+        *maxId = -1;
     }
-    else if (option == 0)
+    while (readRecord(pf, &existing))
     {
-        exit(1);
+        if (maxId != NULL && existing.id > *maxId)
+        {
+            *maxId = existing.id;
+        }
+        if (existing.accountNbr == accountNbr)
+        {
+            found = 1;
+        }
     }
+    fclose(pf);
+    return found;
 }
 
 void createNewAcc(struct User u)
 {
+    struct Record newRecord = {0};
+    int maxId;
+
+    system("clear");
+    printf("\t\t\t===== New record =====\n");
+
+    readDepositDate(&newRecord.deposit);
+
     while (1)
     {
-        FILE *pf = openFile(RECORDS_FILE, "a+");
-        struct Record newRecord = {0};
-        struct Record existing = {0};
-        int maxId = -1;
-        int duplicate = 0;
-
-        system("clear");
-        printf("\t\t\t===== New record =====\n");
-
-        time_t now = time(NULL);
-        struct tm *localTime = NULL;
-
-        if (now != (time_t)-1)
+        newRecord.accountNbr = readIntInRange("\nEnter the account number: ", 0, INT_MAX, ACCOUNT_PROMPT_ERROR);
+        if (!accountNumberExists(newRecord.accountNbr, &maxId))
         {
-            localTime = localtime(&now);
-        }
-
-        if (localTime != NULL)
-        {
-            newRecord.deposit.month = localTime->tm_mon + 1;
-            newRecord.deposit.day = localTime->tm_mday;
-            newRecord.deposit.year = localTime->tm_year + 1900;
-            printf("\nUsing today's date: %02d/%02d/%04d\n",
-                   newRecord.deposit.month,
-                   newRecord.deposit.day,
-                   newRecord.deposit.year);
-        }
-        else
-        {
-            readDateInput("\nUnable to read system date. Enter today's date(mm/dd/yyyy):", &newRecord.deposit);
-        }
-        newRecord.accountNbr = readIntInRange("\nEnter the account number:", 1, INT_MAX, "✖ Account number must be a positive number.");
-
-        rewind(pf);
-        while (readRecord(pf, &existing))
-        {
-            if (existing.id > maxId)
-            {
-                maxId = existing.id;
-            }
-            if (existing.accountNbr == newRecord.accountNbr)
-            {
-                duplicate = 1;
-            }
-        }
-
-        if (duplicate)
-        {
-            char optionInput[8];
-            int option;
-            printf("✖ This account number is already in use.\n");
-        retryOption:
-            printf("\nEnter 1 to try a different account number or 0 to return to main menu:");
-            if (scanf("%7s", optionInput) != 1)
-            {
-                clearInputBuffer();
-                printf("✖ Invalid input. Printable characters only.\n");
-                goto retryOption;
-            }
-            clearInputBuffer();
-
-            int printable = 1;
-            for (size_t i = 0; optionInput[i] != '\0'; ++i)
-            {
-                if (!isprint((unsigned char)optionInput[i]))
-                {
-                    printable = 0;
-                    break;
-                }
-            }
-
-            if (!printable)
-            {
-                printf("✖ Printable characters only.\n");
-                goto retryOption;
-            }
-
-            if (strcmp(optionInput, "1") == 0)
-            {
-                option = 1;
-            }
-            else if (strcmp(optionInput, "0") == 0)
-            {
-                option = 0;
-            }
-            else
-            {
-                printf("Insert a valid operation!\n");
-                goto retryOption;
-            }
-
-            if (option == 1)
-            {
-                fclose(pf);
-                continue;
-            }
-            else if (option == 0)
-            {
-                fclose(pf);
-                system("clear");
-                mainMenu(u);
-                return;
-            }
-        }
-
-        readAlphabeticInput("\nEnter the country:", newRecord.country, sizeof(newRecord.country));
-        while (1)
-        {
-            newRecord.phone = readIntInRange("\nEnter the phone number:", 0, INT_MAX, "✖ Phone must be a non-negative number.");
-            if (newRecord.phone == 0)
-            {
-                printf("✖ Phone must be a positive number.\n");
-                continue;
-            }
             break;
         }
-        newRecord.amount = readPositiveDouble("\nEnter amount to deposit: $");
-
-        readAccountType(newRecord.accountType, sizeof(newRecord.accountType));
-
-        newRecord.id = maxId + 1;
-        newRecord.userId = u.id;
-        assignRecordName(&newRecord, u.name);
-
-        fseek(pf, 0, SEEK_END);
-        writeRecord(pf, &newRecord);
-
-        fclose(pf);
-        success(u);
-        return;
+        printf("✖ This account number is already in use.\n");
+        if (readIntInRange("Enter 1 to try a different account number or 0 to return to main menu: ", 0, 1, "✖ Choose 0 or 1.") == 0)
+        {
+            mainMenu(u);
+            return;
+        }
     }
+
+    readCountry("\nEnter the country: ", newRecord.country, sizeof(newRecord.country));
+    readPhone("\nEnter the phone number: ", newRecord.phone, sizeof(newRecord.phone));
+    newRecord.amount = readPositiveDouble("\nEnter amount to deposit: $");
+    readAccountType(newRecord.accountType);
+
+    newRecord.id = maxId + 1;
+    newRecord.userId = u.id;
+    assignRecordName(&newRecord, u.name);
+
+    FILE *pf = openDataFile(RECORDS_FILE, "a+");
+    // keep one record per line even if the file was edited without a trailing newline
+    if (fseek(pf, -1, SEEK_END) == 0 && fgetc(pf) != '\n')
+    {
+        fseek(pf, 0, SEEK_END);
+        fputc('\n', pf);
+    }
+    fseek(pf, 0, SEEK_END);
+    writeRecord(pf, &newRecord);
+    fclose(pf);
+
+    success(u);
 }
 
 void checkAllAccounts(struct User u)
 {
-    FILE *pf = openFile(RECORDS_FILE, "r");
+    FILE *pf = openDataFile(RECORDS_FILE, "r");
     struct Record record;
     int found = 0;
 
@@ -773,30 +461,17 @@ void checkAllAccounts(struct User u)
         if (recordBelongsToUser(&record, &u))
         {
             printf("_____________________\n");
-            printf("\nAccount number:%d\nDeposit Date:%d/%d/%d \ncountry:%s \nPhone number:%d \nAmount deposited: $%.2f \nType Of Account:%s\n",
-                   record.accountNbr,
-                   record.deposit.day,
-                   record.deposit.month,
-                   record.deposit.year,
-                   record.country,
-                   record.phone,
-                   record.amount,
-                   record.accountType);
+            printRecord(&record);
             found = 1;
         }
     }
-
     fclose(pf);
+
     if (!found)
     {
-        char message[128];
-        snprintf(message, sizeof(message), "No accounts found for %s.", u.name);
-        stayOrReturn(0, message, checkAllAccounts, u);
+        printf("\nYou don't own any accounts yet.\n");
     }
-    else
-    {
-        success(u);
-    }
+    stayOrReturn(1, NULL, NULL, u);
 }
 
 void updateAccount(struct User u)
@@ -804,52 +479,32 @@ void updateAccount(struct User u)
     struct Record record;
     int accountNumber;
     int recordFound = 0;
-    int updated = 0;
 
     system("clear");
     printf("\t\t====== Update account =====\n");
-    accountNumber = readIntInRange("\nEnter the account number to update: ", 1, INT_MAX, "✖ Account number must be a positive number.");
+    accountNumber = readIntInRange("\nEnter the account number to update: ", 0, INT_MAX, ACCOUNT_PROMPT_ERROR);
 
-    FILE *pf = openFile(RECORDS_FILE, "r");
-    FILE *tmp = openFile(TEMP_RECORDS_FILE, "w");
+    FILE *pf = openDataFile(RECORDS_FILE, "r");
+    FILE *tmp = openDataFile(TEMP_RECORDS_FILE, "w");
 
     while (readRecord(pf, &record))
     {
         if (!recordFound && recordBelongsToUser(&record, &u) && record.accountNbr == accountNumber)
         {
-            int option;
             recordFound = 1;
-            printf("\nSelect the field to update:\n");
+            printRecord(&record);
+            printf("\nWhich field do you want to update?\n");
             printf("\t1 - Country\n");
             printf("\t2 - Phone number\n");
-            printf("\t3 - Cancel\n");
-            option = readIntInRange("\nEnter your choice: ", 1, 3, "✖ Choose 1, 2, or 3.");
-
-            switch (option)
+            if (readIntInRange("\nEnter your choice: ", 1, 2, "✖ Choose 1 or 2.") == 1)
             {
-            case 1:
-                readAlphabeticInput("Enter new country: ", record.country, sizeof(record.country));
-                updated = 1;
-                break;
-            case 2:
-                while (1)
-                {
-                    record.phone = readIntInRange("Enter new phone number: ", 0, INT_MAX, "✖ Phone must be a non-negative number.");
-                    if (record.phone == 0)
-                    {
-                        printf("✖ Phone must be a positive number.\n");
-                        continue;
-                    }
-                    break;
-                }
-                updated = 1;
-                break;
-            case 3:
-                printf("\nOperation cancelled. Keeping existing information.\n");
-                break;
+                readCountry("Enter new country: ", record.country, sizeof(record.country));
+            }
+            else
+            {
+                readPhone("Enter new phone number: ", record.phone, sizeof(record.phone));
             }
         }
-
         writeRecord(tmp, &record);
     }
 
@@ -858,17 +513,10 @@ void updateAccount(struct User u)
 
     if (!recordFound)
     {
-        discardTemporaryFile();
         char message[128];
+        discardTemporaryFile();
         snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
         stayOrReturn(0, message, updateAccount, u);
-        return;
-    }
-
-    if (!updated)
-    {
-        discardTemporaryFile();
-        stayOrReturn(0, "No changes were applied.", updateAccount, u);
         return;
     }
 
@@ -884,22 +532,14 @@ void checkAccountinformation(struct User u)
 
     system("clear");
     printf("\t\t====== Account details =====\n");
-    accountNumber = readIntInRange("\nEnter the account number: ", 1, INT_MAX, "✖ Account number must be a positive number.");
+    accountNumber = readIntInRange("\nEnter the account number: ", 0, INT_MAX, ACCOUNT_PROMPT_ERROR);
 
-    FILE *pf = openFile(RECORDS_FILE, "r");
+    FILE *pf = openDataFile(RECORDS_FILE, "r");
     while (readRecord(pf, &record))
     {
         if (recordBelongsToUser(&record, &u) && record.accountNbr == accountNumber)
         {
-            printf("\nAccount number:%d\nDeposit Date:%d/%d/%d \ncountry:%s \nPhone number:%d \nAmount deposited: $%.2f \nType Of Account:%s\n",
-                   record.accountNbr,
-                   record.deposit.day,
-                   record.deposit.month,
-                   record.deposit.year,
-                   record.country,
-                   record.phone,
-                   record.amount,
-                   record.accountType);
+            printRecord(&record);
             printInterestInfo(&record);
             found = 1;
             break;
@@ -912,11 +552,9 @@ void checkAccountinformation(struct User u)
         char message[128];
         snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
         stayOrReturn(0, message, checkAccountinformation, u);
+        return;
     }
-    else
-    {
-        stayOrReturn(1, NULL, checkAccountinformation, u);
-    }
+    stayOrReturn(1, NULL, NULL, u);
 }
 
 void makeTransaction(struct User u)
@@ -929,10 +567,10 @@ void makeTransaction(struct User u)
 
     system("clear");
     printf("\t\t====== Transaction =====\n");
-    accountNumber = readIntInRange("\nEnter the account number: ", 1, INT_MAX, "✖ Account number must be a positive number.");
+    accountNumber = readIntInRange("\nEnter the account number: ", 0, INT_MAX, ACCOUNT_PROMPT_ERROR);
 
-    FILE *pf = openFile(RECORDS_FILE, "r");
-    FILE *tmp = openFile(TEMP_RECORDS_FILE, "w");
+    FILE *pf = openDataFile(RECORDS_FILE, "r");
+    FILE *tmp = openDataFile(TEMP_RECORDS_FILE, "w");
 
     while (readRecord(pf, &record))
     {
@@ -945,35 +583,29 @@ void makeTransaction(struct User u)
             }
             else
             {
-                int option;
-                double amount;
-
+                printf("\nCurrent balance: $%.2f\n", record.amount);
                 printf("\nSelect transaction type:\n");
                 printf("\t1 - Deposit\n");
                 printf("\t2 - Withdraw\n");
-                option = readIntInRange("\nEnter your choice: ", 1, 2, "✖ Choose 1 or 2.");
-                amount = readPositiveDouble("Enter the amount: $");
+                int option = readIntInRange("\nEnter your choice: ", 1, 2, "✖ Choose 1 or 2.");
+                double amount = readPositiveDouble("Enter the amount: $");
 
                 if (option == 1)
                 {
                     record.amount += amount;
                     transactionDone = 1;
                 }
-                else if (option == 2)
+                else if (amount <= record.amount)
                 {
-                    if (amount > record.amount)
-                    {
-                        printf("\n✖ Insufficient balance.\n");
-                    }
-                    else
-                    {
-                        record.amount -= amount;
-                        transactionDone = 1;
-                    }
+                    record.amount -= amount;
+                    transactionDone = 1;
+                }
+                if (transactionDone)
+                {
+                    printf("\nNew balance: $%.2f\n", record.amount);
                 }
             }
         }
-
         writeRecord(tmp, &record);
     }
 
@@ -982,8 +614,8 @@ void makeTransaction(struct User u)
 
     if (!accountLocated)
     {
-        discardTemporaryFile();
         char message[128];
+        discardTemporaryFile();
         snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
         stayOrReturn(0, message, makeTransaction, u);
         return;
@@ -992,14 +624,14 @@ void makeTransaction(struct User u)
     if (blockedByType)
     {
         discardTemporaryFile();
-        stayOrReturn(0, "Transactions are not allowed for fixed accounts.", makeTransaction, u);
+        stayOrReturn(0, "Accounts of type fixed01, fixed02 and fixed03 are not allowed to make transactions!", makeTransaction, u);
         return;
     }
 
     if (!transactionDone)
     {
         discardTemporaryFile();
-        stayOrReturn(0, "Transaction failed. Please try again.", makeTransaction, u);
+        stayOrReturn(0, "Insufficient balance! The amount to withdraw is bigger than the balance.", makeTransaction, u);
         return;
     }
 
@@ -1015,19 +647,19 @@ void removeAccount(struct User u)
 
     system("clear");
     printf("\t\t====== Remove account =====\n");
-    accountNumber = readIntInRange("\nEnter the account number to remove: ", 1, INT_MAX, "✖ Account number must be a positive number.");
+    accountNumber = readIntInRange("\nEnter the account number to remove: ", 0, INT_MAX, ACCOUNT_PROMPT_ERROR);
 
-    FILE *pf = openFile(RECORDS_FILE, "r");
-    FILE *tmp = openFile(TEMP_RECORDS_FILE, "w");
+    FILE *pf = openDataFile(RECORDS_FILE, "r");
+    FILE *tmp = openDataFile(TEMP_RECORDS_FILE, "w");
 
     while (readRecord(pf, &record))
     {
         if (!removed && recordBelongsToUser(&record, &u) && record.accountNbr == accountNumber)
         {
+            printRecord(&record);
             removed = 1;
             continue;
         }
-
         writeRecord(tmp, &record);
     }
 
@@ -1036,14 +668,15 @@ void removeAccount(struct User u)
 
     if (!removed)
     {
-        discardTemporaryFile();
         char message[128];
+        discardTemporaryFile();
         snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
         stayOrReturn(0, message, removeAccount, u);
         return;
     }
 
     commitRecordChanges();
+    printf("\nAccount %d has been removed.\n", accountNumber);
     success(u);
 }
 
@@ -1057,17 +690,22 @@ void transferOwner(struct User u)
 
     system("clear");
     printf("\t\t====== Transfer ownership =====\n");
-    accountNumber = readIntInRange("\nEnter the account number to transfer: ", 1, INT_MAX, "✖ Account number must be a positive number.");
-    readNonEmptyString("Enter the username of the new owner: ", newOwnerName, sizeof(newOwnerName), "✖ Username cannot be empty.");
+    accountNumber = readIntInRange("\nEnter the account number to transfer: ", 0, INT_MAX, ACCOUNT_PROMPT_ERROR);
+    readToken("Enter the username of the new owner: ", newOwnerName, sizeof(newOwnerName), "Username");
 
-    if (!loadUserByName(newOwnerName, &newOwner))
+    if (!findUserByName(newOwnerName, &newOwner))
     {
-        stayOrReturn(0, "New owner not found!!", transferOwner, u);
+        stayOrReturn(0, "User not found!", transferOwner, u);
+        return;
+    }
+    if (newOwner.id == u.id)
+    {
+        stayOrReturn(0, "You already own this account.", transferOwner, u);
         return;
     }
 
-    FILE *pf = openFile(RECORDS_FILE, "r");
-    FILE *tmp = openFile(TEMP_RECORDS_FILE, "w");
+    FILE *pf = openDataFile(RECORDS_FILE, "r");
+    FILE *tmp = openDataFile(TEMP_RECORDS_FILE, "w");
 
     while (readRecord(pf, &record))
     {
@@ -1077,7 +715,6 @@ void transferOwner(struct User u)
             assignRecordName(&record, newOwner.name);
             transferred = 1;
         }
-
         writeRecord(tmp, &record);
     }
 
@@ -1086,13 +723,19 @@ void transferOwner(struct User u)
 
     if (!transferred)
     {
-        discardTemporaryFile();
         char message[128];
+        discardTemporaryFile();
         snprintf(message, sizeof(message), "No account %d found for %s.", accountNumber, u.name);
         stayOrReturn(0, message, transferOwner, u);
         return;
     }
 
     commitRecordChanges();
+
+    char message[200];
+    snprintf(message, sizeof(message), "%s transferred account %d to you!", u.name, accountNumber);
+    notifyUser(&newOwner, message);
+
+    printf("\nAccount %d now belongs to %s.\n", accountNumber, newOwner.name);
     success(u);
 }

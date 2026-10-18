@@ -20,13 +20,13 @@ Command-line ATM simulator written in C that lets registered users manage multip
 From the `atm-system` directory:
 
 ```sh
-make        # builds the atm executable using the provided object files
+make        # builds the atm executable (make re = clean rebuild, make run = build + run)
 ```
 
 If you prefer to bypass the Makefile or need a clean build:
 
 ```sh
-gcc src/*.c -o atm
+gcc -std=c99 -D_DEFAULT_SOURCE src/*.c -o atm
 ```
 
 You can remove intermediate object files with:
@@ -53,7 +53,15 @@ You will be greeted with the login/register menu. Password entry is not echoed t
 ## Data Files
 - `data/users.txt`: stores `id username password`, one user per line.
 - `data/records.txt`: stores account records as `id userId name accountNumber depositDate country phone amount accountType`.
-- `data/temp_records.txt`: created during write operations and renamed into place once updates succeed.
+- `data/records.tmp`: created during write operations and renamed into place once updates succeed.
+- The `data` folder and both files are created automatically if missing.
+
+## Bonus: Transfer Notifications
+Every logged-in session forks a child process that listens on a named pipe (`/tmp/atm_notify_<uid>_<userId>.fifo`).
+When an account is transferred, the sender writes a message into the receiver's pipe, so a receiver logged in on another
+terminal is notified instantly. The pipe and child process are removed on exit (including Ctrl-C).
+
+Try it: open two terminals, log in as `Alice` in one and `Michel` in the other, then transfer one of Michel's accounts to Alice.
 
 ## Project Structure
 ```
@@ -62,6 +70,8 @@ atm-system/
 |   |-- main.c
 |   |-- system.c
 |   |-- auth.c
+|   |-- utils.c    (input validation + file helpers)
+|   |-- notify.c   (pipe/child-process notifications)
 |   `-- header.h
 |-- data/
 |   |-- records.txt
@@ -73,4 +83,5 @@ atm-system/
 ## Development Notes
 - The program targets standard C (C99) and only uses the standard library plus `<termios.h>` for password masking.
 - `system("clear")` is used for UI refresh; substitute an alternative if you port to Windows.
-- Consider adding automated tests or input validation before deploying in a real-world scenario, as the current version trusts console input.
+- All console input is validated (menus, account numbers, dates, country, phone, amounts); invalid input re-prompts instead of crashing.
+- Fixed accounts show the total interest and the maturity date, e.g. `You will get $40.93 as interest on 10/10/2003`.

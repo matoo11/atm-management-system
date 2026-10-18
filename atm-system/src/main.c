@@ -1,20 +1,4 @@
 #include "header.h"
-#include <ctype.h>
-#include <string.h>
-
-static int equalsIgnoreCase(const char *a, const char *b)
-{
-    while (*a && *b)
-    {
-        if (tolower((unsigned char)*a) != tolower((unsigned char)*b))
-        {
-            return 0;
-        }
-        a++;
-        b++;
-    }
-    return *a == *b;
-}
 
 static void displayInitMenu(const char *message)
 {
@@ -54,11 +38,12 @@ static int tryParseMenuOption(const char *input, int *outOption)
     }
     return 0;
 }
-void mainMenu(struct User u)
+
+static void displayMainMenu(const struct User *u, const char *message)
 {
-    int option;
     system("clear");
-    printf("\n\n\t\t======= ATM =======\n\n");
+    printf("\n\n\t\t======= ATM =======\n");
+    printf("\n\t\tLogged in as: %s\n", u->name);
     printf("\n\t\t-->> Feel free to choose one of the options below <<--\n");
     printf("\n\t\t[1]- Create a new account\n");
     printf("\n\t\t[2]- Update account information\n");
@@ -68,7 +53,29 @@ void mainMenu(struct User u)
     printf("\n\t\t[6]- Remove existing account\n");
     printf("\n\t\t[7]- Transfer ownership\n");
     printf("\n\t\t[8]- Exit\n");
-    scanf("%d", &option);
+    if (message != NULL)
+    {
+        printf("\n%s\n", message);
+    }
+}
+
+void mainMenu(struct User u)
+{
+    const char *errorMessage = NULL;
+    char input[32];
+    int option;
+
+    while (1)
+    {
+        displayMainMenu(&u, errorMessage);
+        readLine("\n\t\tEnter your choice: ", input, sizeof(input));
+        if (strlen(input) == 1 && input[0] >= '1' && input[0] <= '8')
+        {
+            option = input[0] - '0';
+            break;
+        }
+        errorMessage = "✖ Insert a valid operation (1-8)!";
+    }
 
     switch (option)
     {
@@ -94,10 +101,8 @@ void mainMenu(struct User u)
         transferOwner(u);
         break;
     case 8:
-        exit(1);
-        break;
-    default:
-        printf("Invalid operation!\n");
+        system("clear");
+        exit(0);
     }
 }
 
@@ -108,52 +113,33 @@ void initMenu(struct User *u)
 
     while (1)
     {
+        char choice[32];
+
         displayInitMenu(errorMessage);
         errorMessage = NULL;
 
-        char choice[32] = {0};
-        int status = scanf("%31s", choice);
-        if (status != 1)
+        readLine("\n\t\tEnter your choice: ", choice, sizeof(choice));
+        if (!tryParseMenuOption(choice, &option))
         {
-            int ch;
-            while ((ch = getchar()) != '\n' && ch != EOF)
-            {
-            }
-            errorMessage = "Insert a valid operation!";
+            errorMessage = "✖ Insert a valid operation!";
             continue;
         }
 
-        if (!tryParseMenuOption(choice, &option))
-        {
-            errorMessage = "Insert a valid operation!";
-            continue;
-        }
         switch (option)
         {
         case 1:
-        {
-            const char *storedPassword;
-            loginMenu(u->name, u->password);
-            storedPassword = getPassword(u);
-            if (storedPassword != NULL && strcmp(u->password, storedPassword) == 0)
+            if (loginMenu(u))
             {
-                printf("\n\nPassword Match!");
+                return;
             }
-            else
-            {
-                printf("\nWrong password!! or User Name\n");
-                exit(1);
-            }
-            return;
-        }
+            errorMessage = "✖ Wrong username or password!";
+            break;
         case 2:
             registerMenu(u);
             return;
         case 3:
-            exit(1);
-            break;
-        default:
-            errorMessage = "Insert a valid operation!";
+            system("clear");
+            exit(0);
         }
     }
 }
@@ -163,6 +149,7 @@ int main()
     struct User u;
 
     initMenu(&u);
+    startNotificationListener(&u);
     mainMenu(u);
     return 0;
 }

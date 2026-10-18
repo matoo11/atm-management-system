@@ -1,16 +1,22 @@
-objects = src/main.o src/system.o src/auth.o
+CC      = gcc
+CFLAGS  = -Wall -Wextra -std=c99 -D_DEFAULT_SOURCE
+TARGET  = atm
+OBJECTS = src/main.o src/system.o src/auth.o src/utils.o src/notify.o
 
-atm : $(objects)
-	cc -o atm $(objects)
+all: $(TARGET)
 
-main.o : src/header.h
-kbd.o : src/header.h
-command.o : src/header.h
-display.o : src/header.h
-insert.o : src/header.h
-search.o : src/header.h
-files.o : src/header.h
-utils.o : src/header.h
+$(TARGET): $(OBJECTS)
+	$(CC) $(CFLAGS) -o $@ $(OBJECTS)
 
-clean :
-	rm -f $(objects)
+src/%.o: src/%.c src/header.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+run: $(TARGET)
+	./$(TARGET)
+
+clean:
+	rm -f $(OBJECTS) $(TARGET) data/records.tmp
+
+re: clean all
+
+.PHONY: all run clean re
